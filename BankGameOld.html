@@ -1,0 +1,2254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Симулятор Банка — переводы друзьям</title>
+  <style>
+  :root{
+    --bg: #f6fbf6;
+    --card: #ffffff;
+    --text: #0b2b11;
+    --accent: #1b8a3a;
+    --accent-weak: rgba(27,138,58,0.08);
+    --muted: rgba(0,0,0,0.45);
+    --danger: #b33;
+  }
+  body.theme-dark{
+    --bg: #070907;
+    --card: #07110b;
+    --text: #e6f6ea;
+    --accent-weak: rgba(27,138,58,0.12);
+    --muted: rgba(255,255,255,0.35);
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:Inter, Roboto, system-ui, Arial, sans-serif;
+    background:var(--bg);color:var(--text);padding:18px;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  }
+
+  /* phone-mode (горизонтальный стиль) */
+  body.phone-mode .app { max-width:420px; margin: 12px auto; transform-origin:center; }
+  body.phone-mode .container { grid-template-columns: 1fr; display:flex; flex-direction:row; gap:8px; align-items:flex-start; }
+  body.phone-mode main.card, body.phone-mode aside.card { width: 210px; padding:12px; }
+  body.phone-mode .topbar { flex-direction:column; align-items:flex-start; gap:8px; }
+  body.phone-mode .topbar > div:first-child { width: 100%; }
+  body.phone-mode .topbar > div:last-child { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-start; }
+  body.phone-mode .icon-btn { padding:4px 6px; font-size:0.8rem; }
+  body.phone-mode .btn { padding:6px 8px; font-size:0.9rem; }
+  body.phone-mode .card { padding:12px; }
+  body.phone-mode .balance.big { font-size:1.4rem; }
+  body.phone-mode #ui-desktop .balance { font-size:1.1rem; }
+  body.phone-mode .controls { margin-bottom:8px; }
+  body.phone-mode .mobile-tips { padding:6px; font-size:0.85rem; }
+  body.phone-mode .tx-list li { padding:6px; font-size:0.85rem; }
+  body.phone-mode .shop-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  body.phone-mode .modal { padding:12px; }
+  body.phone-mode .stats-list li { padding:8px; font-size:0.9rem; }
+  body.phone-mode .friend-item { padding:6px; }
+  body.phone-mode .loan-item { padding:6px; }
+
+  .app{max-width:1100px;margin:0 auto}
+  .card{
+    background:var(--card);border-radius:12px;padding:18px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.06);
+  }
+  .center{text-align:center}
+  .muted{color:var(--muted)}
+  .small{font-size:.9rem}
+  .hidden{display:none}
+
+  /* --- Auth layout --- */
+  .auth-wrapper{min-height:80vh;display:flex;align-items:center;justify-content:center}
+  .auth-card{max-width:720px;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .brand{color:var(--accent);margin:0 0 8px 0;font-size:1.6rem}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tab{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:transparent;cursor:pointer}
+  .tab.active{background:var(--accent);color:white;border:none}
+
+  form{display:flex;flex-direction:column;gap:10px}
+  input[type="text"], input[type="password"], input[type="number"], select{
+    padding:10px;border-radius:8px;border:1px solid rgba(0,0,0,0.08);background:transparent;font-size:1rem;
+  }
+  input:focus{outline:none;box-shadow:0 0 0 3px var(--accent-weak);border-color:var(--accent)}
+  .btn{background:var(--accent);color:white;border:none;padding:10px;border-radius:10px;cursor:pointer}
+  .btn.secondary{background:transparent;border:2px solid var(--accent);color:var(--accent)}
+  .btn.small{padding:6px 8px}
+  .icon-btn{background:transparent;border:1px solid rgba(0,0,0,0.06);padding:6px 10px;border-radius:8px;cursor:pointer}
+  .danger{background:var(--danger);color:white;border:none;padding:8px;border-radius:8px;cursor:pointer}
+
+  /* --- App layout --- */
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .container{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
+  .balance{font-weight:700;font-size:1.25rem;margin:10px 0}
+  .balance.big{font-size:1.8rem}
+  .controls{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .tx-list{list-style:none;padding:0;margin:6px 0;max-height:300px;overflow:auto}
+  .tx-list li{padding:8px;border-radius:8px;margin-bottom:6px;background:var(--accent-weak);display:flex;justify-content:space-between}
+  .mobile-controls{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* shop */
+  .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .shop-item{border-radius:8px;padding:8px;background:var(--accent-weak);display:flex;flex-direction:column;gap:6px}
+  .price{font-weight:700}
+  .bank-locked { opacity: 0.45; pointer-events: none; }
+
+  /* inventory */
+  .inventory-list{list-style:none;padding:0;margin:6px 0}
+  .inventory-list li{padding:6px;border-radius:6px;background:rgba(0,0,0,0.03);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+
+  /* modal/settings */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:40}
+  .modal{background:var(--card);padding:18px;border-radius:12px;max-width:720px;width:90%;box-shadow:0 12px 36px rgba(0,0,0,0.4)}
+  .form-row{display:flex;gap:8px;align-items:center}
+
+  /* small helpers */
+  .hidden{display:none}
+  .footer{margin-top:12px;padding:8px;text-align:center;color:var(--muted)}
+  .muted-note{font-size:.9rem;color:var(--muted);margin-top:8px}
+  .btn-toggle { background:transparent;border:1px solid rgba(0,0,0,0.06);padding:6px;border-radius:8px;cursor:pointer }
+  .preset { padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);cursor:pointer;background:transparent }
+
+  /* compact tips for mobile */
+  .mobile-tips { background:var(--accent-weak); padding:8px;border-radius:8px; margin-top:10px; font-size:.95rem }
+
+  .loan-item { padding:8px;border-radius:8px;background:rgba(27,138,58,0.04);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center }
+
+  /* friends */
+  .friend-item { padding:8px;border-radius:8px;background:rgba(27,138,58,0.04);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center }
+  .friend-requests { background:rgba(255,193,7,0.08); }
+  .friend-actions { display:flex;gap:6px; }
+  .stats-list { list-style:none;padding:0;margin:6px 0; }
+  .stats-list li { padding:10px;border-radius:8px;margin-bottom:6px;background:var(--accent-weak);display:flex;justify-content:space-between; }
+  .stats-list li:nth-child(1) { background:rgba(255,215,0,0.2); font-weight:bold; }
+  .stats-list li:nth-child(2) { background:rgba(192,192,192,0.2); }
+  .stats-list li:nth-child(3) { background:rgba(205,127,50,0.2); }
+  
+  /* transfer */
+  .transfer-amounts { display:flex;gap:8px;flex-wrap:wrap;margin:12px 0; }
+  .transfer-amounts button { flex:1; min-width:80px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- DEVICE CHOICE -->
+    <div id="device-choice" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal center">
+        <h2>Выберите устройство</h2>
+        <p class="muted">Выберите устройство интерфейса (ПК или Телефон).</p>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:12px">
+          <button id="choose-pc" class="btn">ПК</button>
+          <button id="choose-phone" class="btn secondary">Телефон</button>
+        </div>
+        <p class="muted small" style="margin-top:10px;">Выбор сохраняется и можно изменить в настройках.</p>
+      </div>
+    </div>
+
+    <!-- ========== AUTH "страница" ========== -->
+    <section id="page-auth" class="auth-wrapper">
+      <div class="card auth-card">
+        <div>
+          <h1 class="brand">Симулятор Банка</h1>
+          <p class="muted">Учебный локальный симулятор. Данные хранятся в вашем браузере (localStorage).</p>
+          <div class="tabs" style="margin-top:14px;">
+            <button id="tab-login" class="tab active">Вход</button>
+            <button id="tab-register" class="tab">Регистрация</button>
+          </div>
+
+          <div id="login-panel">
+            <form id="login-form">
+              <input id="login-username" type="text" placeholder="Логин" required />
+              <input id="login-password" type="password" placeholder="Пароль" required />
+              <button type="submit" class="btn">Войти</button>
+            </form>
+          </div>
+
+          <div id="register-panel" class="hidden">
+            <form id="register-form">
+              <input id="reg-username" type="text" placeholder="Логин" required />
+              <input id="reg-password" type="password" placeholder="Пароль (мин 4)" minlength="4" required />
+              <label class="muted small"><input id="agree-local" type="checkbox" checked /> Данные только локально</label>
+              <button type="submit" class="btn secondary">Создать аккаунт</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="center">
+          <svg width="220" height="220" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" style="border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,0.06)">
+            <rect width="200" height="200" rx="16" fill="#eaf7ea"/>
+            <g transform="translate(30,40)">
+              <rect width="140" height="40" rx="6" fill="#1b8a3a"/>
+              <rect y="56" width="140" height="20" rx="4" fill="#1b8a3a" opacity="0.14"/>
+              <circle cx="70" cy="12" r="7" fill="white"/>
+              <text x="70" y="28" font-family="Arial" font-size="14" text-anchor="middle" fill="white">BANK</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== APP "страница" ========== -->
+    <section id="page-app" class="hidden">
+      <header class="topbar card">
+        <div style="display:flex;flex-direction:column">
+          <div style="display:flex;gap:10px;align-items:center">
+            <h2 class="brand" style="margin:0">Симулятор Банка</h2>
+            <div id="mode-buttons" style="display:flex;gap:8px;margin-left:8px">
+              <button class="btn-toggle" data-mode="game" title="Главный режим">Играть</button>
+              <button class="btn-toggle" data-mode="shop-bank" title="Магазин банка">Магазин банка</button>
+              <button class="btn-toggle" data-mode="shop-wb" title="WB Маркет">WB Маркет</button>
+              <button class="btn-toggle" data-mode="invest" title="Инвестиции">Инвестиции</button>
+            </div>
+          </div>
+          <div id="device-hint" class="muted small">—</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="btn-history-toggle" class="icon-btn" title="Показать/скрыть историю">История</button>
+          <button id="btn-toggle-tips" class="icon-btn" title="Показать/скрыть подсказки">Подсказки</button>
+          <button id="btn-loan" class="icon-btn" title="Кредит">Кредит</button>
+          <button id="btn-theme" class="icon-btn" title="Переключить тему">Тема</button>
+          <button id="btn-inventory" class="icon-btn" title="Открыть инвентарь">Инвентарь</button>
+          <button id="btn-friends" class="icon-btn">Друзья</button>
+          <button id="btn-profile" class="icon-btn">Профиль</button>
+          <button id="btn-logout" class="danger">Выйти</button>
+        </div>
+      </header>
+
+      <div class="container">
+        <!-- main -->
+        <main id="main-game" class="card">
+          <h3 id="welcome">Здравствуйте!</h3>
+
+          <!-- Desktop full UI -->
+          <div id="ui-desktop">
+            <p class="balance">Баланс: <span id="balance">0</span> ₽</p>
+
+            <div class="controls" id="controls-desktop">
+              <!-- Параметры пополнения/снятия убраны по заданию -->
+            </div>
+
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;margin-top:12px">
+              <canvas id="balance-chart" width="640" height="200" style="max-width:100%;border-radius:8px;border:1px solid rgba(0,0,0,0.04)"></canvas>
+            </div>
+
+            <div id="history-collapsible">
+              <h4 style="display:flex;justify-content:space-between;align-items:center;margin:6px 0">
+                <span>Последние операции</span>
+                <button id="clear-tx" class="btn small secondary">Очистить</button>
+              </h4>
+              <ul id="tx-list" class="tx-list"></ul>
+            </div>
+          </div>
+
+          <!-- Mobile simplified UI -->
+          <div id="ui-mobile" class="hidden">
+            <div style="display:flex;gap:10px;align-items:center;justify-content:space-between">
+              <p class="balance big">Баланс: <span id="balance-m">0</span> ₽</p>
+              <div>
+                <button id="open-chart" class="btn small">График</button>
+              </div>
+            </div>
+
+            <!-- Компактные подсказки для мобильного (копируются из сайдбара) -->
+            <div id="mobile-tips" class="mobile-tips" role="note" aria-live="polite"></div>
+
+            <h4 style="margin-top:12px">Операции</h4>
+            <ul id="tx-list-m" class="tx-list"></ul>
+          </div>
+        </main>
+
+        <!-- INVEST main (hidden by default) -->
+        <main id="main-invest" class="card hidden">
+          <h3>Инвестиции</h3>
+          <p class="muted small">Режим инвестиций: шанс 30% получить ×2 (выигрыш — вы получаете в сумме 2× ставки), шанс 70% — потерять ставку.</p>
+          <p class="balance">Баланс: <span id="invest-balance">0</span> ₽</p>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn preset-invest" data-amt="100">Инвестировать 100 ₽</button>
+            <button class="btn preset-invest" data-amt="500">Инвестировать 500 ₽</button>
+            <button class="btn preset-invest" data-amt="1000">Инвестировать 1000 ₽</button>
+            <button class="btn preset-invest" data-amt="max">Инвестировать MAX</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <h4>Лог инвестиций</h4>
+            <ul id="invest-log" class="tx-list"></ul>
+          </div>
+        </main>
+
+        <!-- sidebar / profile -->
+        <aside id="sidebar" class="card">
+          <h4>Профиль</h4>
+          <p><strong id="profile-name">—</strong></p>
+
+          <!-- Новые кнопки статистики -->
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;margin-bottom:12px">
+            <button id="btn-world-stats" class="btn small">Мировая статистика</button>
+            <button id="btn-md-stats" class="btn small secondary">Статистика МД</button>
+          </div>
+
+          <!-- Перенёс короткие подсказки сюда -->
+          <div id="tips-container" style="margin-top:8px">
+            <h4 style="margin:6px 0">Короткие подсказки</h4>
+            <p id="tips-text" class="muted small">Строим банк: пополняй, инвестируй, покупай активы в магазине.</p>
+          </div>
+
+          <h4 style="margin-top:10px">Кредиты</h4>
+          <div id="loans-list" style="margin-bottom:8px"></div>
+
+          <p class="muted small">Установлено в банке:</p>
+          <ul id="bank-installed" class="inventory-list"></ul>
+
+          <p class="muted small" style="margin-top:6px">Инвентарь (WB): <button id="open-inv-mini" class="btn small">Открыть</button></p>
+
+          <div style="margin-top:8px;display:flex;gap:8px;flex-direction:column">
+            <div>Тема: <strong id="sidebar-theme">—</strong></div>
+            <div>Интерфейс: <strong id="sidebar-device">—</strong></div>
+            <div id="bank-status" style="margin-top:6px;color:var(--danger);font-weight:600"></div>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="footer muted center"></footer>
+    </section>
+  </div>
+
+  <!-- SHOP (один модал с вкладками: магазин банка / WB) -->
+  <div id="page-shop" class="overlay hidden" style="align-items:flex-start;padding-top:40px">
+    <div class="modal" style="max-width:1000px;width:95%">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="shop-title" style="margin:0">Магазин</h3>
+        <div>
+          <button id="shop-close" class="btn secondary">Закрыть</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:16px;margin-top:12px">
+        <div style="flex:1">
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+            <div class="muted small" id="shop-note">Цены магазина банка меняются случайно каждые 3–7 секунд.</div>
+            <div>Баланс: <strong id="shop-balance">0</strong> ₽</div>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button id="shop-tab-bank" class="btn small">Магазин банка</button>
+            <button id="shop-tab-wb" class="btn small secondary">WB Маркет</button>
+          </div>
+
+          <div id="shop-area" style="margin-top:12px">
+            <div id="shop-grid" class="shop-grid"></div>
+          </div>
+
+        </div>
+
+        <aside style="width:260px">
+          <h4>Инвентарь</h4>
+          <ul id="shop-inv" class="inventory-list"></ul>
+          <h4 style="margin-top:12px">Лог покупок</h4>
+          <ul id="shop-log" class="tx-list" style="max-height:200px;overflow:auto"></ul>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVENTORY MINI PAGE -->
+  <div id="inv-page" class="overlay hidden" style="align-items:flex-start;padding-top:40px">
+    <div class="modal" style="max-width:720px;width:95%">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0">Инвентарь (WB)</h3>
+        <div>
+          <button id="inv-close" class="btn secondary">Закрыть</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <ul id="inv-list" class="inventory-list"></ul>
+        <p class="muted small">В инвентаре отображаются вещи, купленные в WB. Их можно продать вручную или ждать автоматической продажи (таймер отображается отдельно в логе покупок).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOAN MODAL -->
+  <div id="loan-modal" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>Взять кредит</h3>
+      <form id="loan-form">
+        <div style="margin-top:8px">
+          <input id="loan-amount" type="number" min="50" placeholder="Сумма кредита, ₽" required />
+        </div>
+        <div style="margin-top:8px">
+          <label>Срок (минут): 
+            <select id="loan-term">
+              <option value="10">10</option>
+              <option value="30">30</option>
+              <option value="60">60</option>
+              <option value="180">180</option>
+              <option value="360">360</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button type="submit" class="btn">Взять кредит</button>
+          <button type="button" id="loan-cancel" class="btn secondary">Отмена</button>
+        </div>
+        <p class="muted small" style="margin-top:8px">Если кредит не будет погашён в срок, по нему будут начисляться проценты каждые 10 минут.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- CHART MODAL (mobile) -->
+  <div id="chart-modal" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">График баланса</h3>
+        <button id="chart-close" class="btn secondary">Закрыть</button>
+      </div>
+      <div style="margin-top:12px">
+        <canvas id="balance-chart-modal" width="800" height="300" style="max-width:100%;border-radius:8px;border:1px solid rgba(0,0,0,0.04)"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="overlay hidden">
+    <div class="modal">
+      <h3>Настройки профиля</h3>
+      <p>Пользователь: <strong id="settings-username">—</strong></p>
+
+      <label style="display:block;margin-top:8px">
+        Тема:
+        <select id="settings-theme">
+          <option value="light">Зелёно-белая</option>
+          <option value="dark">Зелёно-чёрная</option>
+        </select>
+      </label>
+
+      <label style="display:block;margin-top:8px">
+        Интерфейс:
+        <select id="settings-device">
+          <option value="pc">ПК</option>
+          <option value="phone">Телефон</option>
+        </select>
+      </label>
+
+      <label style="display:block;margin-top:8px">
+        Новый пароль:
+        <input id="settings-newpass" type="password" placeholder="Новый пароль (мин 4)" />
+      </label>
+
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="settings-save" class="btn">Сохранить</button>
+        <button id="settings-cancel" class="btn secondary">Закрыть</button>
+        <button id="settings-delete" class="danger">Удалить аккаунт</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRIENDS MODAL -->
+  <div id="friends-modal" class="overlay hidden">
+    <div class="modal" style="max-width:800px;width:95%">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Друзья</h3>
+        <div>
+          <button id="friends-close" class="btn secondary">Закрыть</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button id="friends-tab-list" class="btn small active">Мои друзья</button>
+          <button id="friends-tab-requests" class="btn small">Заявки (<span id="requests-count">0</span>)</button>
+          <button id="friends-tab-sent" class="btn small">Отправленные</button>
+          <button id="friends-tab-add" class="btn small">Добавить друга</button>
+        </div>
+
+        <div id="friends-content">
+          <!-- Содержимое будет заполняться динамически -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORLD STATS MODAL -->
+  <div id="world-stats-modal" class="overlay hidden">
+    <div class="modal" style="max-width:800px;width:95%">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Мировая статистика (Топ-10)</h3>
+        <button id="world-stats-close" class="btn secondary">Закрыть</button>
+      </div>
+      <p class="muted small">Показываются пользователи без активных кредитов. Всего пользователей: <span id="total-users">0</span></p>
+      <ul id="world-stats-list" class="stats-list"></ul>
+    </div>
+  </div>
+
+  <!-- MD STATS MODAL -->
+  <div id="md-stats-modal" class="overlay hidden">
+    <div class="modal" style="max-width:800px;width:95%">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Статистика МД (Топ-10 среди друзей)</h3>
+        <button id="md-stats-close" class="btn secondary">Закрыть</button>
+      </div>
+      <p class="muted small">Показываются друзья без активных кредитов.</p>
+      <ul id="md-stats-list" class="stats-list"></ul>
+    </div>
+  </div>
+
+  <!-- FRIEND BANK MODAL -->
+  <div id="friend-bank-modal" class="overlay hidden">
+    <div class="modal" style="max-width:800px;width:95%">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0" id="friend-bank-title">Банк друга</h3>
+        <button id="friend-bank-close" class="btn secondary">Закрыть</button>
+      </div>
+      <div id="friend-bank-content" style="margin-top:12px">
+        <!-- Содержимое будет заполняться динамически -->
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSFER MONEY MODAL -->
+  <div id="transfer-modal" class="overlay hidden">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0" id="transfer-title">Перевод другу</h3>
+        <button id="transfer-close" class="btn secondary">Закрыть</button>
+      </div>
+      <div id="transfer-content" style="margin-top:12px">
+        <!-- Содержимое будет заполняться динамически -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+  /**********************
+    Добавлены:
+    1. Система перевода денег друзьям
+    2. Оптимизация для телефонов (улучшенный responsive дизайн)
+  **********************/
+
+  // Utilities
+  async function hashPassword(password) {
+    const enc = new TextEncoder();
+    const data = enc.encode(password);
+    const hash = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function loadUsers(){ try { return JSON.parse(localStorage.getItem('bank_sim_users') || '{}'); } catch(e){ return {}; } }
+  function saveUsers(users){ localStorage.setItem('bank_sim_users', JSON.stringify(users)); }
+  function saveSession(username){ localStorage.setItem('bank_sim_session', username); }
+  function getSession(){ return localStorage.getItem('bank_sim_session'); }
+  function clearSession(){ localStorage.removeItem('bank_sim_session'); }
+  function saveDeviceChoice(choice){ localStorage.setItem('bank_sim_device', choice); }
+  function getDeviceChoice(){ return localStorage.getItem('bank_sim_device'); }
+
+  // DOM
+  const deviceChoiceOverlay = document.getElementById('device-choice');
+  const choosePcBtn = document.getElementById('choose-pc');
+  const choosePhoneBtn = document.getElementById('choose-phone');
+
+  const pageAuth = document.getElementById('page-auth');
+  const pageApp  = document.getElementById('page-app');
+
+  // Auth elements
+  const tabLogin = document.getElementById('tab-login');
+  const tabRegister = document.getElementById('tab-register');
+  const loginPanel = document.getElementById('login-panel');
+  const registerPanel = document.getElementById('register-panel');
+  const loginForm = document.getElementById('login-form');
+  const registerForm = document.getElementById('register-form');
+
+  // App elements
+  const welcomeEl = document.getElementById('welcome');
+  const profileNameEl = document.getElementById('profile-name');
+  const balanceEl = document.getElementById('balance');
+  const balanceElM = document.getElementById('balance-m');
+  const txList = document.getElementById('tx-list');
+  const txListM = document.getElementById('tx-list-m');
+  const deviceHint = document.getElementById('device-hint');
+
+  const btnTheme = document.getElementById('btn-theme');
+  const btnProfile = document.getElementById('btn-profile');
+  const btnLogout = document.getElementById('btn-logout');
+  const btnHistoryToggle = document.getElementById('btn-history-toggle');
+  const historyCollapsible = document.getElementById('history-collapsible');
+  const clearTxBtn = document.getElementById('clear-tx');
+
+  const btnToggleTips = document.getElementById('btn-toggle-tips');
+  const btnLoan = document.getElementById('btn-loan');
+  const btnFriends = document.getElementById('btn-friends');
+  const btnWorldStats = document.getElementById('btn-world-stats');
+  const btnMdStats = document.getElementById('btn-md-stats');
+
+  // controls
+  const controlsDesktop = document.getElementById('controls-desktop');
+
+  // sidebar
+  const bankInstalledList = document.getElementById('bank-installed');
+  const sidebarTheme = document.getElementById('sidebar-theme');
+  const sidebarDevice = document.getElementById('sidebar-device');
+  const tipsContainer = document.getElementById('tips-container');
+  const tipsText = document.getElementById('tips-text');
+  const mobileTips = document.getElementById('mobile-tips');
+  const loansListEl = document.getElementById('loans-list');
+  const bankStatusEl = document.getElementById('bank-status');
+
+  // chart
+  const chartCanvas = document.getElementById('balance-chart');
+  const chartCtx = chartCanvas.getContext('2d');
+  const chartModalCanvas = document.getElementById('balance-chart-modal');
+  const chartModalCtx = chartModalCanvas ? chartModalCanvas.getContext('2d') : null;
+
+  // shop area
+  const pageShop = document.getElementById('page-shop');
+  const shopGrid = document.getElementById('shop-grid');
+  const shopInv = document.getElementById('shop-inv');
+  const shopLog = document.getElementById('shop-log');
+  const shopBalanceEl = document.getElementById('shop-balance');
+  const shopCloseBtn = document.getElementById('shop-close');
+  const shopTabBank = document.getElementById('shop-tab-bank');
+  const shopTabWB = document.getElementById('shop-tab-wb');
+  const shopTitle = document.getElementById('shop-title');
+  let shopCurrentTab = 'bank';
+
+  // inventory mini
+  const invPage = document.getElementById('inv-page');
+  const invList = document.getElementById('inv-list');
+  const invCloseBtn = document.getElementById('inv-close');
+  const btnInventory = document.getElementById('btn-inventory');
+  const openInvMiniBtn = document.getElementById('open-inv-mini');
+
+  // loan modal
+  const loanModal = document.getElementById('loan-modal');
+  const loanForm = document.getElementById('loan-form');
+  const loanCancel = document.getElementById('loan-cancel');
+  const loanAmountInput = document.getElementById('loan-amount');
+  const loanTermSelect = document.getElementById('loan-term');
+
+  // chart modal
+  const chartModal = document.getElementById('chart-modal');
+  const chartClose = document.getElementById('chart-close');
+  const openChartBtn = document.getElementById('open-chart');
+
+  // settings modal
+  const settingsModal = document.getElementById('settings-modal');
+  const settingsUsername = document.getElementById('settings-username');
+  const settingsTheme = document.getElementById('settings-theme');
+  const settingsDevice = document.getElementById('settings-device');
+  const settingsNewpass = document.getElementById('settings-newpass');
+  const settingsSave = document.getElementById('settings-save');
+  const settingsCancel = document.getElementById('settings-cancel');
+  const settingsDelete = document.getElementById('settings-delete');
+
+  // friends modal
+  const friendsModal = document.getElementById('friends-modal');
+  const friendsCloseBtn = document.getElementById('friends-close');
+  const friendsTabList = document.getElementById('friends-tab-list');
+  const friendsTabRequests = document.getElementById('friends-tab-requests');
+  const friendsTabSent = document.getElementById('friends-tab-sent');
+  const friendsTabAdd = document.getElementById('friends-tab-add');
+  const friendsContent = document.getElementById('friends-content');
+  const requestsCount = document.getElementById('requests-count');
+
+  // stats modals
+  const worldStatsModal = document.getElementById('world-stats-modal');
+  const worldStatsClose = document.getElementById('world-stats-close');
+  const worldStatsList = document.getElementById('world-stats-list');
+  const totalUsersEl = document.getElementById('total-users');
+  
+  const mdStatsModal = document.getElementById('md-stats-modal');
+  const mdStatsClose = document.getElementById('md-stats-close');
+  const mdStatsList = document.getElementById('md-stats-list');
+
+  // friend bank modal
+  const friendBankModal = document.getElementById('friend-bank-modal');
+  const friendBankClose = document.getElementById('friend-bank-close');
+  const friendBankTitle = document.getElementById('friend-bank-title');
+  const friendBankContent = document.getElementById('friend-bank-content');
+
+  // transfer modal
+  const transferModal = document.getElementById('transfer-modal');
+  const transferClose = document.getElementById('transfer-close');
+  const transferTitle = document.getElementById('transfer-title');
+  const transferContent = document.getElementById('transfer-content');
+
+  // mode buttons
+  const modeButtons = document.querySelectorAll('[data-mode]');
+
+  // invest elements
+  const mainGame = document.getElementById('main-game');
+  const mainInvest = document.getElementById('main-invest');
+  const investBalance = document.getElementById('invest-balance');
+  const investLog = document.getElementById('invest-log');
+
+  // preset buttons
+  const baseShopItems = [
+    { id: 'atm',  name: 'Банкомат',       price: 1200,    desc: 'Увеличивает доступные услуги', volatility: 0.03 },
+    { id: 'office',name: 'Отделение',      price: 2500,    desc: 'Расширение охвата', volatility: 0.04 },
+    { id: 'ads',  name: 'Реклама',        price: 400,     desc: 'Приток клиентов', volatility: 0.06 },
+    { id: 'vault',name: 'Сейфы',          price: 900,     desc: 'Безопасность и доверие', volatility: 0.035 },
+    { id: 'ai',   name: 'AI-аналитика',   price: 1800,    desc: 'Оптимизация операций', volatility: 0.05 },
+    { id: 'loan', name: 'Кредитный пакет',price: 700,     desc: 'Новые продукты', volatility: 0.045 }
+  ];
+  const wbItemsBase = [
+    { id: 'wb_tv', name: 'Телевизор', price: 300, desc: 'Бытовая техника' },
+    { id: 'wb_phone', name: 'Смартфон', price: 500, desc: 'Гаджет' },
+    { id: 'wb_bike', name: 'Велосипед', price: 200, desc: 'Транспорт' },
+    { id: 'wb_shoes', name: 'Кроссовки', price: 120, desc: 'Обувь' },
+    { id: 'wb_watch', name: 'Часы', price: 150, desc: 'Аксессуар' }
+  ];
+
+  let shopItems = [];
+  let shopTimers = {};
+  let wbSaleTimers = {};
+
+  // loans timers in memory
+  const loanTimers = {}; // loanId -> { dueTimeout, interestInterval }
+
+  // App state
+  let users = loadUsers();
+  let current = getSession();
+  let deviceChoice = getDeviceChoice();
+  let tipsVisible = true;
+  let friendsCurrentTab = 'list';
+
+  // Helpers
+  function showAuthPage(){ pageAuth.classList.remove('hidden'); pageApp.classList.add('hidden'); }
+  function showAppPage(){ pageAuth.classList.add('hidden'); pageApp.classList.remove('hidden'); }
+  function showShop(){ pageShop.classList.remove('hidden'); renderShop(); }
+  function hideShop(){ pageShop.classList.add('hidden'); }
+
+  function showInv(){ invPage.classList.remove('hidden'); renderInvList(); }
+  function hideInv(){ invPage.classList.add('hidden'); }
+
+  function showFriends(){ friendsModal.classList.remove('hidden'); renderFriendsContent(); }
+  function hideFriends(){ friendsModal.classList.add('hidden'); }
+
+  function showWorldStats(){ worldStatsModal.classList.remove('hidden'); renderWorldStats(); }
+  function hideWorldStats(){ worldStatsModal.classList.add('hidden'); }
+
+  function showMdStats(){ mdStatsModal.classList.remove('hidden'); renderMdStats(); }
+  function hideMdStats(){ mdStatsModal.classList.add('hidden'); }
+
+  function showFriendBank(friendName){ 
+    friendBankTitle.textContent = `Банк друга: ${friendName}`;
+    renderFriendBank(friendName);
+    friendBankModal.classList.remove('hidden'); 
+  }
+  function hideFriendBank(){ friendBankModal.classList.add('hidden'); }
+
+  function showTransferModal(friendName) {
+    transferTitle.textContent = `Перевод другу: ${friendName}`;
+    renderTransferForm(friendName);
+    transferModal.classList.remove('hidden');
+  }
+  function hideTransferModal(){ transferModal.classList.add('hidden'); }
+
+  function isMobileWidth(){ return window.matchMedia('(max-width:720px)').matches; }
+  function toggleDeviceUI(useMobile){
+    document.getElementById('ui-desktop').classList.toggle('hidden', useMobile);
+    document.getElementById('ui-mobile').classList.toggle('hidden', !useMobile);
+  }
+  function setTheme(theme){ if(theme==='dark') document.body.classList.add('theme-dark'); else document.body.classList.remove('theme-dark'); }
+
+  function pushHistoryPoint(usersObj, username, balance) {
+    usersObj = usersObj || loadUsers();
+    const u = usersObj[username];
+    if(!u) return;
+    u.history = u.history || [];
+    u.history.push({ t: Date.now(), balance: Number(balance) });
+    if(u.history.length > 500) u.history.splice(0, u.history.length - 500);
+    saveUsers(usersObj);
+  }
+
+  // drawChart reused for modal and main
+  function drawChartOn(ctx, canvas, points) {
+    const w = canvas.width = Math.min(800, canvas.parentElement.clientWidth - 20);
+    const h = canvas.height = 300;
+    ctx.clearRect(0,0,w,h);
+    if(!points || points.length === 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Нет данных для графика', 10, 20);
+      return;
+    }
+    const vals = points.map(p => p.balance);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const range = Math.max(1, max - min);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#1b8a3a';
+    ctx.beginPath();
+    for(let i=0;i<points.length;i++){
+      const x = (i/(points.length-1)) * (w - 20) + 10;
+      const y = h - 10 - ((points[i].balance - min) / range) * (h - 30);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;
+    for(let i=0;i<points.length;i++){
+      const x = (i/(points.length-1)) * (w - 20) + 10;
+      const y = h - 10 - ((points[i].balance - min) / range) * (h - 30);
+      ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--muted').trim() || 'rgba(0,0,0,0.45)';
+    ctx.font = '12px sans-serif';
+    ctx.fillText(new Date(points[0].t).toLocaleString(), 10, h - 2);
+    ctx.fillText(new Date(points[points.length-1].t).toLocaleString(), w - 160, h - 2);
+  }
+
+  function drawChart(points) {
+    drawChartOn(chartCtx, chartCanvas, points);
+    if(chartModalCtx) drawChartOn(chartModalCtx, chartModalCanvas, points);
+  }
+
+  function renderTxs(tx){
+    txList.innerHTML = '';
+    txListM.innerHTML = '';
+    const items = (tx||[]).slice().reverse();
+    if(items.length === 0){
+      const li = document.createElement('li'); li.textContent = 'Операций пока нет';
+      txList.appendChild(li); txListM.appendChild(li.cloneNode(true));
+      return;
+    }
+    for(const t of items.slice(0,200)){
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${t.date}</span><strong>${t.type} ${Number(t.amount).toLocaleString()} ₽</strong>`;
+      txList.appendChild(li);
+      txListM.appendChild(li.cloneNode(true));
+    }
+  }
+
+  // Shop dynamics (unchanged)
+  function initShop() {
+    shopItems = baseShopItems.map(it => ({ ...it, price: it.price, base: it.price }));
+    startShopTimers();
+  }
+
+  function randomPriceChange(it) {
+    const sign = Math.random() < 0.5 ? -1 : 1;
+    const deltaFactor = 1 + sign * (Math.random() * it.volatility);
+    let newPrice = it.price * deltaFactor;
+    const min = it.base * 0.7;
+    const max = it.base * 3;
+    newPrice = Math.max(min, Math.min(max, newPrice));
+    it.price = Math.max(1, newPrice);
+  }
+
+  function scheduleItemTimer(it) {
+    const interval = 3000 + Math.floor(Math.random()*4000);
+    shopTimers[it.id] = setTimeout(() => {
+      randomPriceChange(it);
+      const el = document.querySelector(`.price[data-id="${it.id}"]`);
+      if(el) el.textContent = Math.round(it.price).toLocaleString() + ' ₽';
+      scheduleItemTimer(it);
+    }, interval);
+  }
+  function startShopTimers(){ stopShopTimers(); for(const it of shopItems) scheduleItemTimer(it); }
+  function stopShopTimers(){ for(const k in shopTimers) clearTimeout(shopTimers[k]); shopTimers = {}; }
+
+  // WB auto-sale (unchanged)
+  function scheduleWBSale(uid, username) {
+    const ms = 10000 + Math.floor(Math.random() * (300000 - 10000 + 1));
+    const tid = setTimeout(() => { performAutoWBSale(uid, username); }, ms);
+    wbSaleTimers[uid] = tid;
+    return tid;
+  }
+  function cancelWBSale(uid){ if(wbSaleTimers[uid]){ clearTimeout(wbSaleTimers[uid]); delete wbSaleTimers[uid]; } }
+  function performAutoWBSale(uid, username) {
+    users = loadUsers();
+    const u = users[username];
+    if(!u || !u.inventory) return;
+    const idx = u.inventory.findIndex(x => x.uid === uid);
+    if(idx === -1) return;
+    const item = u.inventory[idx];
+    const r = (Math.random() * 0.4) - 0.1;
+    const salePrice = Math.max(1, Math.round(item.price * (1 + r)));
+    u.balance = Number(u.balance || 0) + salePrice;
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Автопродажа: ${item.name}`, amount: salePrice });
+    u.shopLog = u.shopLog || []; u.shopLog.push({ date: new Date().toLocaleString(), text: `Автопродажа ${item.name} за ${salePrice}₽ (uid:${uid})` });
+    u.inventory.splice(idx, 1);
+    pushHistoryPoint(users, username, u.balance);
+    saveUsers(users);
+    delete wbSaleTimers[uid];
+    renderShop();
+    renderUserUI();
+  }
+
+  // bankruptcy check: объявление банкротом если баланс <=0; восстановление при >2000
+  function checkBankruptcy(username) {
+    users = loadUsers();
+    const u = users[username];
+    if(!u) return;
+    
+    const oldBankrupt = u.bankrupt || false;
+    
+    if(Number(u.balance || 0) <= 0) {
+      if(!u.bankrupt) {
+        u.bankrupt = true;
+        u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: 'Банкротство', amount: 0 });
+        saveUsers(users);
+      }
+    } else if(Number(u.balance || 0) > 2000) {
+      if(u.bankrupt) {
+        u.bankrupt = false;
+        u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: 'Восстановление банка', amount: 0 });
+        saveUsers(users);
+      }
+    }
+    
+    // Если статус банкротства изменился, обновляем таймеры кредитов
+    if(oldBankrupt !== u.bankrupt) {
+      if(u.bankrupt) {
+        // Остановить все таймеры кредитов
+        for(const loan of (u.loans || [])) {
+          if(loanTimers[loan.id]) {
+            if(loanTimers[loan.id].dueTimeout) clearTimeout(loanTimers[loan.id].dueTimeout);
+            if(loanTimers[loan.id].interestInterval) clearInterval(loanTimers[loan.id].interestInterval);
+            delete loanTimers[loan.id];
+          }
+        }
+      } else {
+        // Запустить таймеры кредитов заново
+        scheduleLoanTimersForUser(username);
+      }
+    }
+  }
+
+  // Shop render & actions (bank/WB) - block bank purchases when bankrupt
+  function renderShop(){
+    shopGrid.innerHTML = '';
+    users = loadUsers();
+    const u = users[current] || { balance:0, inventory:[], shopLog:[] };
+    shopBalanceEl.textContent = Number(u.balance || 0).toLocaleString();
+    shopLog.innerHTML = '';
+    (u.shopLog||[]).slice().reverse().forEach(l => {
+      const li = document.createElement('li'); li.textContent = `${l.date} — ${l.text}`; shopLog.appendChild(li);
+    });
+
+    shopInv.innerHTML = '';
+    (u.inventory || []).forEach(it => {
+      const li = document.createElement('li'); li.innerHTML = `<span>${it.name}</span><span>${Math.round(it.price).toLocaleString()} ₽</span>`; shopInv.appendChild(li);
+    });
+
+    if(shopCurrentTab === 'bank') {
+      shopTitle.textContent = 'Магазин банка';
+      for(const it of shopItems){
+        const el = document.createElement('div'); el.className = 'shop-item';
+        const installed = (u.bankInstalled||[]).find(x=>x.id===it.id);
+        el.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>${it.name}</strong>
+            <span class="price" data-id="${it.id}">${Math.round(it.price).toLocaleString()} ₽</span>
+          </div>
+          <div class="muted small">${it.desc}</div>
+          <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:6px">
+            <div class="muted small">Волат: ${(it.volatility*100).toFixed(1)}%</div>
+            <div>
+              <button class="btn small buy-bank" data-id="${it.id}">Установить</button>
+              ${installed ? `<button class="btn small secondary sell-bank" data-id="${it.id}">Продать</button>` : ''}
+            </div>
+          </div>`;
+        if(u.bankrupt) el.classList.add('bank-locked');
+        shopGrid.appendChild(el);
+      }
+      shopGrid.querySelectorAll('.buy-bank').forEach(btn => btn.onclick = ()=> buyBankItem(btn.dataset.id));
+      shopGrid.querySelectorAll('.sell-bank').forEach(btn => btn.onclick = ()=> sellBankItem(btn.dataset.id));
+    } else {
+      shopTitle.textContent = 'WB Маркет';
+      for(const it of wbItemsBase){
+        const el = document.createElement('div'); el.className = 'shop-item';
+        el.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>${it.name}</strong>
+            <span class="price" data-id="${it.id}">${Math.round(it.price).toLocaleString()} ₽</span>
+          </div>
+          <div class="muted small">${it.desc}</div>
+          <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:6px">
+            <div></div>
+            <div>
+              <button class="btn small buy-wb" data-id="${it.id}">Купить</button>
+            </div>
+          </div>`;
+        shopGrid.appendChild(el);
+      }
+      shopGrid.querySelectorAll('.buy-wb').forEach(btn => btn.onclick = ()=> buyWBItem(btn.dataset.id));
+    }
+  }
+
+  function buyBankItem(id) {
+    users = loadUsers();
+    const u = users[current];
+    if(u && u.bankrupt) { alert('Банк объявлен банкротом — магазин банка недоступен. Наберите >2000 ₽, чтобы восстановить.'); return; }
+    const it = shopItems.find(s => s.id === id);
+    if(!it) return alert('Предмет не найден');
+    const price = Math.round(it.price);
+    if(u.balance < price) { return alert('Недостаточно денег для покупки.'); }
+    u.balance -= price;
+    u.bankInstalled = u.bankInstalled || [];
+    const installed = u.bankInstalled.find(x=>x.id===id);
+    if(installed) installed.count = (installed.count||1)+1;
+    else u.bankInstalled.push({ id: it.id, name: it.name, price: price, installedAt: new Date().toLocaleString(), count: 1 });
+    u.shopLog = u.shopLog || []; u.shopLog.push({ date: new Date().toLocaleString(), text: `Установлен ${it.name} за ${price}₽` });
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Установка: ${it.name}`, amount: -price });
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    checkBankruptcy(current);
+    renderShop();
+    renderUserUI();
+  }
+
+  function sellBankItem(id) {
+    users = loadUsers();
+    const u = users[current];
+    u.bankInstalled = u.bankInstalled || [];
+    const idx = u.bankInstalled.findIndex(x=>x.id===id);
+    if(idx === -1) return alert('Установка не найдена');
+    const it = u.bankInstalled[idx];
+    const refund = Math.round((it.price || 0) * 0.7);
+    u.balance = Number(u.balance || 0) + refund;
+    if((it.count||1) > 1) it.count--;
+    else u.bankInstalled.splice(idx,1);
+    u.shopLog = u.shopLog || []; u.shopLog.push({ date: new Date().toLocaleString(), text: `Продана установка ${it.name} за ${refund}₽` });
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Продажа установки: ${it.name}`, amount: refund });
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    checkBankruptcy(current);
+    renderShop();
+    renderUserUI();
+  }
+
+  function buyWBItem(id) {
+    users = loadUsers();
+    const u = users[current];
+    const itBase = wbItemsBase.find(x=>x.id===id);
+    if(!itBase) return alert('Предмет не найден');
+    const price = Math.round(itBase.price);
+    if(u.balance < price) return alert('Недостаточно денег');
+    u.balance -= price;
+    u.inventory = u.inventory || [];
+    const uid = `${id}_${Date.now()}_${Math.floor(Math.random()*10000)}`;
+    const newUnit = { uid, id: itBase.id, name: itBase.name, price: price, boughtAt: new Date().toLocaleString() };
+    u.inventory.push(newUnit);
+    u.shopLog = u.shopLog || []; u.shopLog.push({ date: new Date().toLocaleString(), text: `Куплен ${itBase.name} за ${price}₽ (uid:${uid})` });
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Покупка (WB): ${itBase.name}`, amount: -price });
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    scheduleWBSale(uid, current);
+    checkBankruptcy(current);
+    renderShop();
+    renderUserUI();
+  }
+
+  function sellWBUnit(uid) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u.inventory) return;
+    const idx = u.inventory.findIndex(x=>x.uid===uid);
+    if(idx === -1) return alert('Предмет не найден в инвентаре');
+    const item = u.inventory[idx];
+    const r = (Math.random() * 0.4) - 0.1;
+    const salePrice = Math.max(1, Math.round(item.price * (1 + r)));
+    u.balance = Number(u.balance || 0) + salePrice;
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Продажа (ручн.): ${item.name}`, amount: salePrice });
+    u.shopLog = u.shopLog || []; u.shopLog.push({ date: new Date().toLocaleString(), text: `Продан ${item.name} за ${salePrice}₽ (uid:${uid})` });
+    u.inventory.splice(idx,1);
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    cancelWBSale(uid);
+    renderInvList();
+    renderShop();
+    renderUserUI();
+  }
+
+  // Inventory mini
+  function renderInvList() {
+    users = loadUsers();
+    const u = users[current] || { inventory: [] };
+    invList.innerHTML = '';
+    (u.inventory || []).forEach(it => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${it.name} (куплено: ${it.boughtAt})</span>
+                      <div style="display:flex;gap:6px">
+                        <button class="btn small sell-inv" data-uid="${it.uid}">Продать</button>
+                        <button class="btn small secondary info-inv" data-uid="${it.uid}">Цена: ${it.price}₽</button>
+                      </div>`;
+      invList.appendChild(li);
+    });
+    invList.querySelectorAll('.sell-inv').forEach(b => b.onclick = ()=> sellWBUnit(b.dataset.uid));
+  }
+
+  // Deposit / Withdraw actions (оставлены в коде — вызываются внутри других действий если нужно)
+  function depositAmount(amount) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    amount = Number(amount);
+    if(!amount || amount <= 0) return;
+    u.balance = Number(u.balance || 0) + amount;
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: 'Внесено', amount });
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    checkBankruptcy(current);
+    renderUserUI();
+  }
+
+  function withdrawAmount(amount) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    amount = Number(amount);
+    if(!amount || amount <= 0) return alert('Сумма должна быть больше 0');
+    if(Number(u.balance || 0) < amount) return alert('Недостаточно средств');
+    u.balance = Number(u.balance) - amount;
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: 'Снято', amount: -amount });
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    checkBankruptcy(current);
+    renderUserUI();
+  }
+
+  // Investment logic unchanged
+  function investAmount(amount) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    if(amount === 'max') amount = Number(u.balance || 0);
+    amount = Number(amount);
+    if(!amount || amount <= 0) return alert('Сумма должна быть больше 0');
+    if(Number(u.balance || 0) < amount) return alert('Недостаточно средств');
+    u.balance = Number(u.balance) - amount;
+    pushHistoryPoint(users, current, u.balance);
+    const win = Math.random() < 0.3;
+    if(win) {
+      const reward = amount * 2;
+      u.balance = Number(u.balance || 0) + reward;
+      u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Инвестиция выиграна`, amount: reward });
+      u.investLog = u.investLog || []; u.investLog.push({ date: new Date().toLocaleString(), text: `Ставка ${amount}₽ — ВЫИГРАЛ (+${reward}₽)` });
+      saveUsers(users);
+      renderInvestLog();
+      renderUserUI();
+      alert(`Вы выиграли! Получено ${reward} ₽`);
+    } else {
+      u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Инвестиция проиграна`, amount: -amount });
+      u.investLog = u.investLog || []; u.investLog.push({ date: new Date().toLocaleString(), text: `Ставка ${amount}₽ — ПРОИГРАНО` });
+      saveUsers(users);
+      renderInvestLog();
+      renderUserUI();
+      alert(`К сожалению, ставка ${amount} ₽ проиграна.`);
+    }
+    checkBankruptcy(current);
+  }
+
+  function renderInvestLog() {
+    users = loadUsers();
+    const u = users[current] || { investLog: [] };
+    investLog.innerHTML = '';
+    (u.investLog || []).slice().reverse().forEach(l => {
+      const li = document.createElement('li');
+      li.textContent = `${l.date} — ${l.text}`;
+      investLog.appendChild(li);
+    });
+  }
+
+  // ---------- Loans logic ----------
+  // interest rate per 10 minutes depending on initial amount
+  function ratePer10Min(amount) {
+    if(amount <= 500) return 0.01;       // 1% per 10min
+    if(amount <= 2000) return 0.015;     // 1.5%
+    return 0.02;                         // 2%
+  }
+
+  function scheduleLoanTimersForUser(username) {
+    users = loadUsers();
+    const u = users[username];
+    if(!u || !u.loans) return;
+    // Проверяем банкротство - если банкрот, не запускаем таймеры
+    if(u.bankrupt) return;
+    
+    u.loans.forEach(loan => scheduleLoanTimers(loan, username));
+  }
+
+  function scheduleLoanTimers(loan, username) {
+    // clear existing
+    if(loanTimers[loan.id]) {
+      const t = loanTimers[loan.id];
+      if(t.dueTimeout) clearTimeout(t.dueTimeout);
+      if(t.interestInterval) clearInterval(t.interestInterval);
+    }
+    // if loan paid, nothing
+    if(loan.paid) return;
+
+    // Проверяем банкротство пользователя
+    users = loadUsers();
+    const u = users[username];
+    if(u && u.bankrupt) return; // Не запускаем таймеры если банкрот
+
+    const now = Date.now();
+    const dueAt = loan.dueAt; // timestamp
+    if(now < dueAt) {
+      // schedule the start of interest after (dueAt - now)
+      const ms = dueAt - now;
+      loanTimers[loan.id] = loanTimers[loan.id] || {};
+      loanTimers[loan.id].dueTimeout = setTimeout(() => {
+        startInterestForLoan(loan, username);
+      }, ms);
+    } else {
+      // overdue already — start interest immediately
+      startInterestForLoan(loan, username);
+    }
+  }
+
+  function startInterestForLoan(loan, username) {
+    // Проверяем банкротство
+    users = loadUsers();
+    const u = users[username];
+    if(u && u.bankrupt) return; // Не запускаем проценты если банкрот
+
+    // start recurring interest every 10 minutes (600000 ms)
+    const intervalMs = 10 * 60 * 1000;
+    loanTimers[loan.id] = loanTimers[loan.id] || {};
+    if(loanTimers[loan.id].interestInterval) clearInterval(loanTimers[loan.id].interestInterval);
+    // apply initial immediate interest once at start
+    applyInterestOnce(loan, username);
+    loanTimers[loan.id].interestInterval = setInterval(() => {
+      applyInterestOnce(loan, username);
+    }, intervalMs);
+  }
+
+  function applyInterestOnce(loan, username) {
+    users = loadUsers();
+    const u = users[username];
+    if(!u) return;
+    
+    // Проверяем банкротство - если банкрот, не начисляем проценты
+    if(u.bankrupt) return;
+    
+    const ln = (u.loans || []).find(x => x.id === loan.id);
+    if(!ln || ln.paid) {
+      // if paid, clear timers
+      if(loanTimers[loan.id]) {
+        if(loanTimers[loan.id].interestInterval) clearInterval(loanTimers[loan.id].interestInterval);
+        if(loanTimers[loan.id].dueTimeout) clearTimeout(loanTimers[loan.id].dueTimeout);
+        delete loanTimers[loan.id];
+      }
+      return;
+    }
+    const rate = ratePer10Min(ln.initialAmount || ln.amount || 0);
+    const interest = Math.max(1, Math.round((ln.remaining || ln.amount) * rate));
+    ln.remaining = Number(ln.remaining || ln.amount) + interest;
+    ln.logs = ln.logs || [];
+    ln.logs.push({ date: new Date().toLocaleString(), text: `Начислены проценты ${interest}₽` });
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Начислены проценты по кредиту ${ln.id}`, amount: 0 });
+    saveUsers(users);
+    renderUserUI();
+    renderLoansList();
+  }
+
+  function takeLoan(amount, termMinutes) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return alert('Сначала войдите');
+    
+    // Проверяем банкротство
+    if(u.bankrupt) return alert('Банк объявлен банкротом. Невозможно взять кредит. Наберите >2000 ₽, чтобы восстановить банк.');
+    
+    amount = Math.round(Number(amount));
+    if(!amount || amount <= 0) return alert('Неверная сумма');
+    termMinutes = Number(termMinutes) || 10;
+    u.loans = u.loans || [];
+    const id = `loan_${Date.now()}_${Math.floor(Math.random()*10000)}`;
+    const loan = {
+      id,
+      initialAmount: amount,
+      remaining: amount,
+      amount,
+      takenAt: Date.now(),
+      dueAt: Date.now() + termMinutes * 60 * 1000,
+      termMinutes,
+      paid: false,
+      logs: [{ date: new Date().toLocaleString(), text: `Кредит выдан ${amount}₽ срок ${termMinutes} мин.` }]
+    };
+    u.loans.push(loan);
+    u.balance = Number(u.balance || 0) + amount;
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Кредит взят: ${amount}₽`, amount });
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    scheduleLoanTimers(loan, current);
+    renderUserUI();
+    renderLoansList();
+    alert(`Кредит ${amount}₽ выдан. Срок ${termMinutes} мин.`);
+  }
+
+  function renderLoansList() {
+    loansListEl.innerHTML = '';
+    users = loadUsers();
+    const u = users[current] || {};
+    (u.loans || []).forEach(ln => {
+      const div = document.createElement('div'); div.className = 'loan-item';
+      const dueText = ln.paid ? 'Оплачен' : `До ${new Date(ln.dueAt).toLocaleString()}`;
+      div.innerHTML = `<div>
+          <strong>${ln.initialAmount}₽</strong><div style="font-size:.85rem;color:var(--muted)">${dueText}</div>
+        </div>
+        <div style="text-align:right">
+          <div>Остаток: <strong>${Math.round(ln.remaining).toLocaleString()} ₽</strong></div>
+          <div style="margin-top:6px">
+            ${ln.paid ? '' : `<button class="btn small pay-loan" data-id="${ln.id}">Погасить</button>`}
+            <button class="btn small secondary info-loan" data-id="${ln.id}">Лог</button>
+          </div>
+        </div>`;
+      loansListEl.appendChild(div);
+    });
+    loansListEl.querySelectorAll('.pay-loan').forEach(b => b.onclick = ()=> payLoanPrompt(b.dataset.id));
+    loansListEl.querySelectorAll('.info-loan').forEach(b => b.onclick = ()=> showLoanLog(b.dataset.id));
+  }
+
+  function showLoanLog(id) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    const ln = (u.loans||[]).find(x=>x.id===id);
+    if(!ln) return alert('Кредит не найден');
+    alert((ln.logs||[]).map(l=>`${l.date} — ${l.text}`).join('\n') || 'Без записей');
+  }
+
+  function payLoanPrompt(id) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    const ln = (u.loans||[]).find(x=>x.id===id);
+    if(!ln) return alert('Кредит не найден');
+    const answer = prompt(`Сколько хотите заплатить по кредиту (остаток ${Math.round(ln.remaining)} ₽). Оставьте пустым чтобы погасить полностью.`, '');
+    if(answer === null) return;
+    let pay = answer.trim() === '' ? ln.remaining : Number(answer);
+    if(isNaN(pay) || pay <= 0) return alert('Неверная сумма');
+    payLoan(id, pay);
+  }
+
+  function payLoan(id, amount) {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    const ln = (u.loans||[]).find(x=>x.id===id);
+    if(!ln) return alert('Кредит не найден');
+    amount = Math.min(Number(amount), Number(u.balance || 0));
+    if(amount <= 0) return alert('Недостаточно средств для оплаты');
+    u.balance = Number(u.balance || 0) - amount;
+    ln.remaining = Math.max(0, Number(ln.remaining) - amount);
+    ln.logs = ln.logs || [];
+    ln.logs.push({ date: new Date().toLocaleString(), text: `Платёж ${amount}₽` });
+    u.tx = u.tx || []; u.tx.push({ date: new Date().toLocaleString(), type: `Оплата кредита ${id}`, amount: -amount });
+    if(ln.remaining <= 0.5) {
+      ln.paid = true;
+      ln.remaining = 0;
+      ln.logs.push({ date: new Date().toLocaleString(), text: 'Кредит полностью погашён' });
+      // clear timers
+      if(loanTimers[id]) {
+        if(loanTimers[id].dueTimeout) clearTimeout(loanTimers[id].dueTimeout);
+        if(loanTimers[id].interestInterval) clearInterval(loanTimers[id].interestInterval);
+        delete loanTimers[id];
+      }
+    }
+    pushHistoryPoint(users, current, u.balance);
+    saveUsers(users);
+    checkBankruptcy(current);
+    renderLoansList();
+    renderUserUI();
+  }
+
+  // ---------- END loans logic ----------
+
+  // ---------- Friends logic ----------
+  function renderFriendsContent() {
+    users = loadUsers();
+    const u = users[current];
+    if(!u) return;
+    
+    u.friends = u.friends || [];
+    u.friendRequests = u.friendRequests || [];
+    u.sentFriendRequests = u.sentFriendRequests || [];
+    
+    // Обновляем счетчик заявок
+    requestsCount.textContent = u.friendRequests.length;
+    
+    friendsContent.innerHTML = '';
+    
+    if(friendsCurrentTab === 'list') {
+      // Список друзей
+      if(u.friends.length === 0) {
+        friendsContent.innerHTML = '<p class="muted">У вас пока нет друзей. Добавьте друзей через вкладку "Добавить друга".</p>';
+        return;
+      }
+      
+      u.friends.forEach(friendName => {
+        const friendUser = users[friendName];
+        if(!friendUser) return;
+        
+        const div = document.createElement('div');
+        div.className = 'friend-item';
+        div.innerHTML = `
+          <div>
+            <strong>${friendName}</strong>
+            <div class="muted small">Баланс: ${Number(friendUser.balance || 0).toLocaleString()} ₽</div>
+          </div>
+          <div class="friend-actions">
+            <button class="btn small view-friend" data-friend="${friendName}">Банк</button>
+            <button class="btn small transfer-friend" data-friend="${friendName}">Перевести</button>
+            <button class="btn small secondary remove-friend" data-friend="${friendName}">Удалить</button>
+          </div>
+        `;
+        friendsContent.appendChild(div);
+      });
+      
+      friendsContent.querySelectorAll('.view-friend').forEach(btn => {
+        btn.onclick = () => {
+          hideFriends();
+          showFriendBank(btn.dataset.friend);
+        };
+      });
+      
+      friendsContent.querySelectorAll('.transfer-friend').forEach(btn => {
+        btn.onclick = () => {
+          hideFriends();
+          showTransferModal(btn.dataset.friend);
+        };
+      });
+      
+      friendsContent.querySelectorAll('.remove-friend').forEach(btn => {
+        btn.onclick = () => removeFriend(btn.dataset.friend);
+      });
+      
+    } else if(friendsCurrentTab === 'requests') {
+      // Входящие заявки
+      if(u.friendRequests.length === 0) {
+        friendsContent.innerHTML = '<p class="muted">У вас нет входящих заявок в друзья.</p>';
+        return;
+      }
+      
+      u.friendRequests.forEach(fromUser => {
+        const fromUserData = users[fromUser];
+        if(!fromUserData) return;
+        
+        const div = document.createElement('div');
+        div.className = 'friend-item friend-requests';
+        div.innerHTML = `
+          <div>
+            <strong>${fromUser}</strong>
+            <div class="muted small">Хочет добавить вас в друзья</div>
+          </div>
+          <div class="friend-actions">
+            <button class="btn small accept-request" data-from="${fromUser}">Принять</button>
+            <button class="btn small secondary reject-request" data-from="${fromUser}">Отклонить</button>
+          </div>
+        `;
+        friendsContent.appendChild(div);
+      });
+      
+      friendsContent.querySelectorAll('.accept-request').forEach(btn => {
+        btn.onclick = () => acceptFriendRequest(btn.dataset.from);
+      });
+      
+      friendsContent.querySelectorAll('.reject-request').forEach(btn => {
+        btn.onclick = () => rejectFriendRequest(btn.dataset.from);
+      });
+      
+    } else if(friendsCurrentTab === 'sent') {
+      // Отправленные заявки
+      if(u.sentFriendRequests.length === 0) {
+        friendsContent.innerHTML = '<p class="muted">Вы не отправляли заявок в друзья.</p>';
+        return;
+      }
+      
+      u.sentFriendRequests.forEach(toUser => {
+        const toUserData = users[toUser];
+        if(!toUserData) return;
+        
+        const div = document.createElement('div');
+        div.className = 'friend-item';
+        div.innerHTML = `
+          <div>
+            <strong>${toUser}</strong>
+            <div class="muted small">Ожидает ответа</div>
+          </div>
+          <div class="friend-actions">
+            <button class="btn small secondary cancel-request" data-to="${toUser}">Отозвать</button>
+          </div>
+        `;
+        friendsContent.appendChild(div);
+      });
+      
+      friendsContent.querySelectorAll('.cancel-request').forEach(btn => {
+        btn.onclick = () => cancelFriendRequest(btn.dataset.to);
+      });
+      
+    } else if(friendsCurrentTab === 'add') {
+      // Добавление друга
+      friendsContent.innerHTML = `
+        <div style="margin-bottom:12px">
+          <p class="muted small">Введите ник пользователя, которого хотите добавить в друзья:</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="add-friend-input" placeholder="Ник друга" style="flex:1" />
+          <button id="send-friend-request" class="btn">Отправить заявку</button>
+        </div>
+        <div id="add-friend-result" style="margin-top:12px"></div>
+      `;
+      
+      document.getElementById('send-friend-request').onclick = sendFriendRequest;
+    }
+  }
+
+  function sendFriendRequest() {
+    const friendName = document.getElementById('add-friend-input').value.trim();
+    const resultEl = document.getElementById('add-friend-result');
+    
+    if(!friendName) {
+      resultEl.innerHTML = '<p style="color:var(--danger)">Введите ник пользователя</p>';
+      return;
+    }
+    
+    if(friendName === current) {
+      resultEl.innerHTML = '<p style="color:var(--danger)">Нельзя добавить себя в друзья</p>';
+      return;
+    }
+    
+    users = loadUsers();
+    const u = users[current];
+    const friendUser = users[friendName];
+    
+    if(!friendUser) {
+      resultEl.innerHTML = '<p style="color:var(--danger)">Пользователь не найден</p>';
+      return;
+    }
+    
+    // Проверяем, уже друзья ли
+    if(u.friends && u.friends.includes(friendName)) {
+      resultEl.innerHTML = '<p style="color:var(--danger)">Этот пользователь уже у вас в друзьях</p>';
+      return;
+    }
+    
+    // Проверяем, уже отправляли ли заявку
+    if(u.sentFriendRequests && u.sentFriendRequests.includes(friendName)) {
+      resultEl.innerHTML = '<p style="color:var(--danger)">Вы уже отправили заявку этому пользователю</p>';
+      return;
+    }
+    
+    // Проверяем, есть ли уже входящая заявка от этого пользователя
+    if(u.friendRequests && u.friendRequests.includes(friendName)) {
+      resultEl.innerHTML = '<p style="color:var(--muted)">У вас уже есть входящая заявка от этого пользователя. Примите её во вкладке "Заявки"</p>';
+      return;
+    }
+    
+    // Добавляем в отправленные заявки
+    u.sentFriendRequests = u.sentFriendRequests || [];
+    u.sentFriendRequests.push(friendName);
+    
+    // Добавляем во входящие заявки друга
+    friendUser.friendRequests = friendUser.friendRequests || [];
+    friendUser.friendRequests.push(current);
+    
+    saveUsers(users);
+    resultEl.innerHTML = '<p style="color:var(--accent)">Заявка отправлена!</p>';
+    renderFriendsContent();
+  }
+
+  function acceptFriendRequest(fromUser) {
+    users = loadUsers();
+    const u = users[current];
+    const fromUserData = users[fromUser];
+    
+    if(!u || !fromUserData) return;
+    
+    // Удаляем из входящих заявок
+    u.friendRequests = (u.friendRequests || []).filter(name => name !== fromUser);
+    
+    // Удаляем из отправленных заявок друга
+    fromUserData.sentFriendRequests = (fromUserData.sentFriendRequests || []).filter(name => name !== current);
+    
+    // Добавляем в друзья
+    u.friends = u.friends || [];
+    if(!u.friends.includes(fromUser)) u.friends.push(fromUser);
+    
+    fromUserData.friends = fromUserData.friends || [];
+    if(!fromUserData.friends.includes(current)) fromUserData.friends.push(current);
+    
+    saveUsers(users);
+    renderFriendsContent();
+  }
+
+  function rejectFriendRequest(fromUser) {
+    users = loadUsers();
+    const u = users[current];
+    const fromUserData = users[fromUser];
+    
+    if(!u || !fromUserData) return;
+    
+    // Удаляем из входящих заявок
+    u.friendRequests = (u.friendRequests || []).filter(name => name !== fromUser);
+    
+    // Удаляем из отправленных заявок друга
+    fromUserData.sentFriendRequests = (fromUserData.sentFriendRequests || []).filter(name => name !== current);
+    
+    saveUsers(users);
+    renderFriendsContent();
+  }
+
+  function cancelFriendRequest(toUser) {
+    users = loadUsers();
+    const u = users[current];
+    const toUserData = users[toUser];
+    
+    if(!u || !toUserData) return;
+    
+    // Удаляем из отправленных заявок
+    u.sentFriendRequests = (u.sentFriendRequests || []).filter(name => name !== toUser);
+    
+    // Удаляем из входящих заявок друга
+    toUserData.friendRequests = (toUserData.friendRequests || []).filter(name => name !== current);
+    
+    saveUsers(users);
+    renderFriendsContent();
+  }
+
+  function removeFriend(friendName) {
+    if(!confirm(`Удалить ${friendName} из друзей?`)) return;
+    
+    users = loadUsers();
+    const u = users[current];
+    const friendUser = users[friendName];
+    
+    if(!u || !friendUser) return;
+    
+    // Удаляем из друзей
+    u.friends = (u.friends || []).filter(name => name !== friendName);
+    friendUser.friends = (friendUser.friends || []).filter(name => name !== current);
+    
+    saveUsers(users);
+    renderFriendsContent();
+  }
+
+  function renderFriendBank(friendName) {
+    users = loadUsers();
+    const friendUser = users[friendName];
+    
+    if(!friendUser) {
+      friendBankContent.innerHTML = '<p style="color:var(--danger)">Пользователь не найден</p>';
+      return;
+    }
+    
+    const hasLoans = friendUser.loans && friendUser.loans.some(loan => !loan.paid);
+    const ownMoney = hasLoans ? 0 : Number(friendUser.balance || 0);
+    
+    friendBankContent.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+        <div class="card">
+          <h4 style="margin-top:0">Баланс</h4>
+          <p class="balance">${Number(friendUser.balance || 0).toLocaleString()} ₽</p>
+          <p class="muted small">${hasLoans ? 'Есть активные кредиты' : 'Нет активных кредитов'}</p>
+        </div>
+        <div class="card">
+          <h4 style="margin-top:0">Собственные средства</h4>
+          <p class="balance">${ownMoney.toLocaleString()} ₽</p>
+          <p class="muted small">${hasLoans ? 'С кредитами не показывается в статистике' : 'Показывается в статистике'}</p>
+        </div>
+      </div>
+      
+      <div style="margin-bottom:12px">
+        <button class="btn" id="transfer-to-friend" data-friend="${friendName}">Перевести деньги</button>
+      </div>
+      
+      <div class="card" style="margin-bottom:12px">
+        <h4>Установлено в банке</h4>
+        <ul class="inventory-list">
+          ${(friendUser.bankInstalled || []).map(item => 
+            `<li><span>${item.name} ×${item.count||1}</span><span>${(item.price||0).toLocaleString()} ₽</span></li>`
+          ).join('') || '<li class="muted">Нет установок</li>'}
+        </ul>
+      </div>
+      
+      <div class="card">
+        <h4>Последние операции</h4>
+        <ul class="tx-list" style="max-height:200px;overflow:auto">
+          ${(friendUser.tx || []).slice(-10).reverse().map(tx => 
+            `<li><span>${tx.date}</span><strong>${tx.type} ${Number(tx.amount).toLocaleString()} ₽</strong></li>`
+          ).join('') || '<li class="muted">Нет операций</li>'}
+        </ul>
+      </div>
+    `;
+    
+    document.getElementById('transfer-to-friend').onclick = function() {
+      hideFriendBank();
+      showTransferModal(friendName);
+    };
+  }
+
+  // ---------- Transfer money logic ----------
+  function renderTransferForm(friendName) {
+    users = loadUsers();
+    const u = users[current];
+    const friendUser = users[friendName];
+    
+    if(!u || !friendUser) {
+      transferContent.innerHTML = '<p style="color:var(--danger)">Пользователь не найден</p>';
+      return;
+    }
+    
+    transferContent.innerHTML = `
+      <div style="margin-bottom:12px">
+        <p>Ваш баланс: <strong>${Number(u.balance || 0).toLocaleString()} ₽</strong></p>
+        <p>Получатель: <strong>${friendName}</strong> (баланс: ${Number(friendUser.balance || 0).toLocaleString()} ₽)</p>
+      </div>
+      
+      <div class="transfer-amounts">
+        <button class="btn small transfer-preset" data-amount="100">100 ₽</button>
+        <button class="btn small transfer-preset" data-amount="500">500 ₽</button>
+        <button class="btn small transfer-preset" data-amount="1000">1000 ₽</button>
+        <button class="btn small transfer-preset" data-amount="5000">5000 ₽</button>
+      </div>
+      
+      <div style="margin:12px 0">
+        <input type="number" id="transfer-amount" placeholder="Сумма перевода" min="1" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(0,0,0,0.08)" />
+      </div>
+      
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn" id="confirm-transfer">Перевести</button>
+        <button class="btn secondary" id="cancel-transfer">Отмена</button>
+      </div>
+      
+      <p class="muted small" style="margin-top:12px">Переводы мгновенны. Деньги списываются с вашего баланса и зачисляются другу.</p>
+    `;
+    
+    // Set up preset buttons
+    document.querySelectorAll('.transfer-preset').forEach(btn => {
+      btn.onclick = () => {
+        document.getElementById('transfer-amount').value = btn.dataset.amount;
+      };
+    });
+    
+    // Set up confirm button
+    document.getElementById('confirm-transfer').onclick = () => {
+      const amount = Number(document.getElementById('transfer-amount').value);
+      if(!amount || amount <= 0) {
+        alert('Введите корректную сумму');
+        return;
+      }
+      transferMoney(friendName, amount);
+    };
+    
+    // Set up cancel button
+    document.getElementById('cancel-transfer').onclick = hideTransferModal;
+  }
+
+  function transferMoney(friendName, amount) {
+    users = loadUsers();
+    const u = users[current];
+    const friendUser = users[friendName];
+    
+    if(!u || !friendUser) {
+      alert('Пользователь не найден');
+      return;
+    }
+    
+    if(amount <= 0) {
+      alert('Сумма должна быть больше 0');
+      return;
+    }
+    
+    if(Number(u.balance || 0) < amount) {
+      alert('Недостаточно средств для перевода');
+      return;
+    }
+    
+    // Check if bankrupt
+    if(u.bankrupt) {
+      alert('Банк объявлен банкротом. Невозможно выполнить перевод. Наберите >2000 ₽, чтобы восстановить банк.');
+      return;
+    }
+    
+    // Perform transfer
+    u.balance = Number(u.balance || 0) - amount;
+    friendUser.balance = Number(friendUser.balance || 0) + amount;
+    
+    // Add transaction records
+    const date = new Date().toLocaleString();
+    u.tx = u.tx || [];
+    u.tx.push({ date, type: `Перевод другу ${friendName}`, amount: -amount });
+    
+    friendUser.tx = friendUser.tx || [];
+    friendUser.tx.push({ date, type: `Перевод от ${current}`, amount });
+    
+    // Add to transfer logs
+    u.transferLog = u.transferLog || [];
+    u.transferLog.push({ date, to: friendName, amount });
+    
+    friendUser.transferLog = friendUser.transferLog || [];
+    friendUser.transferLog.push({ date, from: current, amount });
+    
+    // Update history
+    pushHistoryPoint(users, current, u.balance);
+    pushHistoryPoint(users, friendName, friendUser.balance);
+    
+    // Check bankruptcy for both
+    checkBankruptcy(current);
+    checkBankruptcy(friendName);
+    
+    saveUsers(users);
+    alert(`Перевод ${amount} ₽ пользователю ${friendName} выполнен успешно!`);
+    hideTransferModal();
+    renderUserUI();
+  }
+
+  // ---------- Stats logic ----------
+  function renderWorldStats() {
+    users = loadUsers();
+    const allUsers = Object.keys(users);
+    totalUsersEl.textContent = allUsers.length;
+    
+    // Фильтруем пользователей: только те, у кого нет активных кредитов
+    const usersWithStats = allUsers
+      .map(username => {
+        const u = users[username];
+        const hasLoans = u.loans && u.loans.some(loan => !loan.paid);
+        return {
+          username,
+          balance: Number(u.balance || 0),
+          hasLoans,
+          ownMoney: hasLoans ? 0 : Number(u.balance || 0)
+        };
+      })
+      .filter(user => !user.hasLoans && user.ownMoney > 0)
+      .sort((a, b) => b.ownMoney - a.ownMoney)
+      .slice(0, 10);
+    
+    worldStatsList.innerHTML = '';
+    
+    if(usersWithStats.length === 0) {
+      worldStatsList.innerHTML = '<li class="muted">Нет пользователей без кредитов</li>';
+      return;
+    }
+    
+    usersWithStats.forEach((user, index) => {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div>
+          <strong>${index + 1}. ${user.username}</strong>
+          <div class="muted small">Собственные средства</div>
+        </div>
+        <div style="text-align:right">
+          <strong>${user.ownMoney.toLocaleString()} ₽</strong>
+        </div>
+      `;
+      worldStatsList.appendChild(li);
+    });
+  }
+
+  function renderMdStats() {
+    users = loadUsers();
+    const u = users[current];
+    
+    if(!u || !u.friends || u.friends.length === 0) {
+      mdStatsList.innerHTML = '<li class="muted">У вас нет друзей для статистики МД</li>';
+      return;
+    }
+    
+    // Добавляем себя в список
+    const hasLoansSelf = u.loans && u.loans.some(loan => !loan.paid);
+    const allPeople = [
+      {
+        username: current,
+        balance: Number(u.balance || 0),
+        hasLoans: hasLoansSelf,
+        ownMoney: hasLoansSelf ? 0 : Number(u.balance || 0)
+      }
+    ];
+    
+    // Добавляем друзей
+    u.friends.forEach(friendName => {
+      const friendUser = users[friendName];
+      if(!friendUser) return;
+      
+      const hasLoans = friendUser.loans && friendUser.loans.some(loan => !loan.paid);
+      allPeople.push({
+        username: friendName,
+        balance: Number(friendUser.balance || 0),
+        hasLoans,
+        ownMoney: hasLoans ? 0 : Number(friendUser.balance || 0)
+      });
+    });
+    
+    // Фильтруем и сортируем
+    const filteredStats = allPeople
+      .filter(person => !person.hasLoans && person.ownMoney > 0)
+      .sort((a, b) => b.ownMoney - a.ownMoney)
+      .slice(0, 10);
+    
+    mdStatsList.innerHTML = '';
+    
+    if(filteredStats.length === 0) {
+      mdStatsList.innerHTML = '<li class="muted">Нет участников без кредитов</li>';
+      return;
+    }
+    
+    filteredStats.forEach((person, index) => {
+      const li = document.createElement('li');
+      const isSelf = person.username === current;
+      li.innerHTML = `
+        <div>
+          <strong>${index + 1}. ${person.username}${isSelf ? ' (вы)' : ''}</strong>
+          <div class="muted small">Собственные средства</div>
+        </div>
+        <div style="text-align:right">
+          <strong>${person.ownMoney.toLocaleString()} ₽</strong>
+        </div>
+      `;
+      mdStatsList.appendChild(li);
+    });
+  }
+
+  // ---------- END Friends & Stats logic ----------
+
+  // Auth tab switching
+  tabLogin.addEventListener('click', ()=> {
+    tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+    loginPanel.classList.remove('hidden'); registerPanel.classList.add('hidden');
+  });
+  tabRegister.addEventListener('click', ()=> {
+    tabRegister.classList.add('active'); tabLogin.classList.remove('active');
+    registerPanel.classList.remove('hidden'); loginPanel.classList.add('hidden');
+  });
+
+  // Device choice
+  choosePcBtn.addEventListener('click', ()=> {
+    deviceChoice = 'pc'; saveDeviceChoice(deviceChoice);
+    document.body.classList.remove('phone-mode'); deviceChoiceOverlay.classList.add('hidden'); updateDeviceUIAfterChoice();
+  });
+  choosePhoneBtn.addEventListener('click', ()=> {
+    deviceChoice = 'phone'; saveDeviceChoice(deviceChoice);
+    document.body.classList.add('phone-mode'); deviceChoiceOverlay.classList.add('hidden'); updateDeviceUIAfterChoice();
+  });
+
+  function updateDeviceUIAfterChoice() {
+    const dev = deviceChoice || getDeviceChoice();
+    sidebarDevice.textContent = dev === 'phone' ? 'Телефон' : 'ПК';
+    if(current && users[current]) {
+      const useMobile = (dev === 'phone');
+      toggleDeviceUI(useMobile);
+      renderUserUI();
+    }
+  }
+
+  // Register
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('reg-username').value.trim();
+    const password = document.getElementById('reg-password').value;
+    if(!username || !password){ alert('Введите логин и пароль'); return; }
+    users = loadUsers();
+    if(users[username]){ alert('Пользователь с таким логином уже существует'); return; }
+    const hash = await hashPassword(password);
+    users[username] = {
+      passwordHash: hash,
+      settings: { theme: 'light' },
+      balance: 1000,
+      tx: [{ date: new Date().toLocaleString(), type: 'Стартовый баланс', amount: 1000 }],
+      inventory: [], shopLog: [], history: [{ t: Date.now(), balance: 1000 }],
+      bankInstalled: [], investLog: [], loans: [],
+      friends: [], friendRequests: [], sentFriendRequests: [],
+      transferLog: []
+    };
+    saveUsers(users);
+    saveSession(username);
+    current = username;
+    registerForm.reset();
+    if(!getDeviceChoice()) { deviceChoiceOverlay.classList.remove('hidden'); showAuthPage(); return; }
+    showAppPage(); renderUserUI();
+  });
+
+  // Login
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('login-username').value.trim();
+    const password = document.getElementById('login-password').value;
+    if(!username || !password){ alert('Введите логин и пароль'); return; }
+    users = loadUsers();
+    const u = users[username];
+    if(!u){ alert('Пользователь не найден'); return; }
+    const hash = await hashPassword(password);
+    if(hash !== u.passwordHash){ alert('Неверный пароль'); return; }
+    saveSession(username); current = username; loginForm.reset();
+    if(!getDeviceChoice()) { deviceChoiceOverlay.classList.remove('hidden'); showAuthPage(); return; }
+    showAppPage(); renderUserUI();
+    // schedule loans timers for this user
+    scheduleLoanTimersForUser(current);
+  });
+
+  // history toggle + clear
+  btnHistoryToggle.addEventListener('click', ()=> historyCollapsible.classList.toggle('hidden'));
+  clearTxBtn.addEventListener('click', ()=> {
+    if(!confirm('Очистить историю транзакций?')) return;
+    users = loadUsers(); if(users[current]) users[current].tx = []; saveUsers(users); renderUserUI();
+  });
+
+  // tips toggle
+  function updateTipsVisibility() {
+    tipsVisible = !!tipsVisible;
+    tipsContainer.classList.toggle('hidden', !tipsVisible);
+    mobileTips.classList.toggle('hidden', !tipsVisible);
+    btnToggleTips.textContent = tipsVisible ? 'Подсказки' : 'Подсказки (скрыты)';
+  }
+  btnToggleTips.addEventListener('click', ()=> {
+    tipsVisible = !tipsVisible;
+    updateTipsVisibility();
+  });
+
+  // theme/profile/logout
+  btnTheme.addEventListener('click', ()=> {
+    if(!current) return;
+    users = loadUsers(); const u = users[current];
+    u.settings.theme = u.settings.theme === 'dark' ? 'light' : 'dark'; saveUsers(users); setTheme(u.settings.theme); renderUserUI();
+  });
+
+  btnProfile.addEventListener('click', ()=> {
+    settingsModal.classList.remove('hidden'); settingsUsername.textContent = current;
+    const u = users[current]; settingsTheme.value = u.settings?.theme || 'light'; settingsDevice.value = getDeviceChoice() || 'pc';
+  });
+
+  btnLogout.addEventListener('click', ()=> {
+    clearSession(); current = null; stopShopTimers();
+    for(const uid in wbSaleTimers) cancelWBSale(uid);
+    // clear loan timers
+    for(const k in loanTimers) { if(loanTimers[k].dueTimeout) clearTimeout(loanTimers[k].dueTimeout); if(loanTimers[k].interestInterval) clearInterval(loanTimers[k].interestInterval); }
+    showAuthPage();
+  });
+
+  // settings modal
+  settingsCancel.addEventListener('click', ()=> settingsModal.classList.add('hidden'));
+  settingsSave.addEventListener('click', async ()=> {
+    if(!current) return;
+    users = loadUsers(); const u = users[current];
+    u.settings.theme = settingsTheme.value;
+    const newDevice = settingsDevice.value; saveDeviceChoice(newDevice); deviceChoice = newDevice;
+    if(deviceChoice === 'phone') document.body.classList.add('phone-mode'); else document.body.classList.remove('phone-mode');
+    const newp = settingsNewpass.value;
+    if(newp){ if(newp.length < 4){ alert('Пароль минимум 4 символа'); return; } u.passwordHash = await hashPassword(newp); settingsNewpass.value = ''; alert('Пароль изменён'); }
+    saveUsers(users); setTheme(u.settings.theme); renderUserUI(); settingsModal.classList.add('hidden');
+  });
+  settingsDelete.addEventListener('click', ()=> {
+    if(!current) return; if(!confirm('Удалить аккаунт и все локальные данные? (необратимо)')) return;
+    users = loadUsers(); delete users[current]; saveUsers(users); clearSession(); current = null; stopShopTimers();
+    for(const uid in wbSaleTimers) cancelWBSale(uid);
+    for(const k in loanTimers) { if(loanTimers[k].dueTimeout) clearTimeout(loanTimers[k].dueTimeout); if(loanTimers[k].interestInterval) clearInterval(loanTimers[k].interestInterval); }
+    settingsModal.classList.add('hidden'); showAuthPage();
+  });
+
+  // Loan modal handlers
+  btnLoan.addEventListener('click', ()=> {
+    if(!current) { alert('Сначала войдите'); return; }
+    loanModal.classList.remove('hidden');
+    loanForm.reset();
+    loanAmountInput.focus();
+  });
+  loanCancel.addEventListener('click', ()=> loanModal.classList.add('hidden'));
+  loanModal.addEventListener('click', (e)=> { if(e.target === loanModal) loanModal.classList.add('hidden'); });
+
+  loanForm.addEventListener('submit', (e)=> {
+    e.preventDefault();
+    if(!current) { alert('Сначала войдите'); return; }
+    const amount = Number(loanAmountInput.value);
+    const term = Number(loanTermSelect.value);
+    if(!amount || amount <= 0) return alert('Введите корректную сумму');
+    takeLoan(amount, term);
+    loanModal.classList.add('hidden');
+  });
+
+  // Chart modal (mobile)
+  openChartBtn && openChartBtn.addEventListener('click', ()=> {
+    // draw modal chart from user history
+    users = loadUsers();
+    const u = users[current] || {};
+    const hist = (u.history || []).slice(-200);
+    drawChartOn(chartModalCtx, chartModalCanvas, hist);
+    chartModal.classList.remove('hidden');
+  });
+  chartClose.addEventListener('click', ()=> chartModal.classList.add('hidden'));
+  chartModal.addEventListener('click', (e)=> { if(e.target === chartModal) chartModal.classList.add('hidden'); });
+
+  // Friends modal handlers
+  btnFriends.addEventListener('click', ()=> showFriends());
+  friendsCloseBtn.addEventListener('click', ()=> hideFriends());
+  
+  friendsTabList.addEventListener('click', ()=> {
+    friendsCurrentTab = 'list';
+    friendsTabList.classList.add('active');
+    friendsTabRequests.classList.remove('active');
+    friendsTabSent.classList.remove('active');
+    friendsTabAdd.classList.remove('active');
+    renderFriendsContent();
+  });
+  
+  friendsTabRequests.addEventListener('click', ()=> {
+    friendsCurrentTab = 'requests';
+    friendsTabRequests.classList.add('active');
+    friendsTabList.classList.remove('active');
+    friendsTabSent.classList.remove('active');
+    friendsTabAdd.classList.remove('active');
+    renderFriendsContent();
+  });
+  
+  friendsTabSent.addEventListener('click', ()=> {
+    friendsCurrentTab = 'sent';
+    friendsTabSent.classList.add('active');
+    friendsTabList.classList.remove('active');
+    friendsTabRequests.classList.remove('active');
+    friendsTabAdd.classList.remove('active');
+    renderFriendsContent();
+  });
+  
+  friendsTabAdd.addEventListener('click', ()=> {
+    friendsCurrentTab = 'add';
+    friendsTabAdd.classList.add('active');
+    friendsTabList.classList.remove('active');
+    friendsTabRequests.classList.remove('active');
+    friendsTabSent.classList.remove('active');
+    renderFriendsContent();
+  });
+  
+  friendsModal.addEventListener('click', (e)=> { if(e.target === friendsModal) hideFriends(); });
+
+  // Stats modal handlers
+  btnWorldStats.addEventListener('click', ()=> showWorldStats());
+  worldStatsClose.addEventListener('click', ()=> hideWorldStats());
+  worldStatsModal.addEventListener('click', (e)=> { if(e.target === worldStatsModal) hideWorldStats(); });
+  
+  btnMdStats.addEventListener('click', ()=> showMdStats());
+  mdStatsClose.addEventListener('click', ()=> hideMdStats());
+  mdStatsModal.addEventListener('click', (e)=> { if(e.target === mdStatsModal) hideMdStats(); });
+
+  // Friend bank modal handlers
+  friendBankClose.addEventListener('click', ()=> hideFriendBank());
+  friendBankModal.addEventListener('click', (e)=> { if(e.target === friendBankModal) hideFriendBank(); });
+
+  // Transfer modal handlers
+  transferClose.addEventListener('click', ()=> hideTransferModal());
+  transferModal.addEventListener('click', (e)=> { if(e.target === transferModal) hideTransferModal(); });
+
+  // modes
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.mode;
+      modeButtons.forEach(b => b.style.background = 'transparent');
+      btn.style.background = 'rgba(0,0,0,0.04)';
+      if(m === 'game') { mainInvest.classList.add('hidden'); mainGame.classList.remove('hidden'); hideShop(); }
+      else if(m === 'shop-bank') { shopCurrentTab = 'bank'; showShop(); mainInvest.classList.add('hidden'); mainGame.classList.remove('hidden'); }
+      else if(m === 'shop-wb') { shopCurrentTab = 'wb'; showShop(); mainInvest.classList.add('hidden'); mainGame.classList.remove('hidden'); }
+      else if(m === 'invest') { mainGame.classList.add('hidden'); mainInvest.classList.remove('hidden'); hideShop(); renderInvestUI(); }
+      else { alert('Режим заглушка'); }
+    });
+  });
+
+  // shop open/close and tabs
+  shopCloseBtn.addEventListener('click', ()=> { hideShop(); });
+  shopTabBank.addEventListener('click', ()=> { shopCurrentTab = 'bank'; renderShop(); });
+  shopTabWB.addEventListener('click', ()=> { shopCurrentTab = 'wb'; renderShop(); });
+
+  // inv mini open/close
+  invCloseBtn.addEventListener('click', ()=> hideInv());
+  btnInventory.addEventListener('click', ()=> showInv());
+  openInvMiniBtn.addEventListener('click', ()=> showInv());
+  invPage.addEventListener('click', (e)=> { if(e.target === invPage) hideInv(); });
+  pageShop.addEventListener('click', (e)=> { if(e.target === pageShop) hideShop(); });
+
+  // Investment UI binding
+  document.querySelectorAll('.preset-invest').forEach(b => b.addEventListener('click', (e) => {
+    const v = b.dataset.amt;
+    if(v === 'max') investAmount('max'); else investAmount(Number(v));
+  }));
+
+  // Shop initialization & unload cleanup
+  window.addEventListener('beforeunload', ()=> { 
+    stopShopTimers(); 
+    for(const uid in wbSaleTimers) cancelWBSale(uid); 
+    for(const k in loanTimers) { 
+      if(loanTimers[k].dueTimeout) clearTimeout(loanTimers[k].dueTimeout); 
+      if(loanTimers[k].interestInterval) clearInterval(loanTimers[k].interestInterval); 
+    } 
+  });
+
+  // Render loans in sidebar and bank status
+  function renderLoansListAndBankStatus() {
+    users = loadUsers();
+    const u = users[current] || {};
+    // bank status
+    bankStatusEl.textContent = u.bankrupt ? 'Банк: БАНКРОТ' : '';
+    renderLoansList();
+  }
+
+  // Render user UI
+  function renderUserUI(){
+    users = loadUsers();
+    if(!current || !users[current]) { clearSession(); current = null; showAuthPage(); return; }
+    const u = users[current];
+    profileNameEl.textContent = current;
+    welcomeEl.textContent = `Здравствуйте, ${current}!`;
+    balanceEl.textContent = Number(u.balance || 0).toLocaleString();
+    balanceElM.textContent = Number(u.balance || 0).toLocaleString();
+    renderTxs(u.tx || []);
+    bankInstalledList.innerHTML = '';
+    (u.bankInstalled || []).forEach(it => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${it.name} ×${it.count||1}</span><div style="display:flex;gap:6px"><small class="muted small">установлен: ${it.installedAt}</small></div>`;
+      bankInstalledList.appendChild(li);
+    });
+    sidebarTheme.textContent = u.settings?.theme || 'light';
+    sidebarDevice.textContent = getDeviceChoice() === 'phone' ? 'Телефон' : 'ПК';
+    const hist = (u.history || []).slice(-200);
+    drawChart(hist);
+    shopBalanceEl.textContent = Number(u.balance || 0).toLocaleString();
+    investBalance.textContent = Number(u.balance || 0).toLocaleString();
+    renderInvestLog();
+    // toggle UI according to device choice
+    const dev = deviceChoice || getDeviceChoice();
+    const useMobile = (dev === 'phone') || isMobileWidth();
+    toggleDeviceUI(useMobile);
+    setTheme(u.settings?.theme || 'light');
+
+    // sync tips to mobile area
+    mobileTips.textContent = tipsText.textContent;
+    tipsContainer.classList.toggle('hidden', !tipsVisible);
+    mobileTips.classList.toggle('hidden', !tipsVisible);
+    btnToggleTips.textContent = tipsVisible ? 'Подсказки' : 'Подсказки (скрыты)';
+
+    renderLoansListAndBankStatus();
+  }
+
+  function renderInvestUI() {
+    users = loadUsers();
+    const u = users[current];
+    investBalance.textContent = Number(u.balance || 0).toLocaleString();
+    renderInvestLog();
+  }
+
+  // session init
+  (function init(){
+    users = loadUsers();
+    current = getSession();
+    deviceChoice = getDeviceChoice();
+    if(!deviceChoice) deviceChoiceOverlay.classList.remove('hidden');
+    else { if(deviceChoice === 'phone') document.body.classList.add('phone-mode'); }
+    initShop();
+    if(current && users[current]) {
+      showAppPage(); renderUserUI();
+      // schedule loan timers
+      scheduleLoanTimersForUser(current);
+    } else showAuthPage();
+    renderShop();
+  })();
+
+  </script>
+</body>
+</html>
